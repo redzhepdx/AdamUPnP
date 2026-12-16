@@ -1,6 +1,6 @@
 # Reproduction
 
-Start from the published data and checkpoints on the Hugging Face Hub. You do not need to collect data by hand. Activate the environment first (README, section Setup). Run every command from the repo root.
+Start from the published data and checkpoints on the Hugging Face Hub. You do not need to collect data by hand. Activate the environment first (see Setup in the [README](../README.md)). Run every command from the repo root.
 
 | # | Result | Method | Data | Steps | Metric (n episodes) | W&B run id |
 |---|---|---|---|---|---|---|
@@ -15,7 +15,7 @@ Start from the published data and checkpoints on the Hugging Face Hub. You do no
 Notes on the table:
 - Results 1 to 3 use eval seeds 100000 to 100049 (50 scenes, flat nut). Result 4 uses seeds 100000 to 100049 in each of two scenes (flat, and half on a side face), pooled. Best checkpoints are chosen on these same seeds, so these numbers are validation numbers.
 - ACT has no `success_10mm` key in its old episode JSON. The 10 mm value is `placed and xy_err_mm <= 10`, computed from the stored episodes. The new repo logs `success_10mm` directly.
-- Result 6 uses the validation seeds 600000 to 600099, the original failure rules (no wrong-drop or empty-grasp failure) and the tanh(mean) actor. With the expanded rules: 0.85 vs 0.81. A re-render of the same seeds gave 5 mm 0.41 vs 0.35 (not the 0.47 in the README). The gain over the base is far inside the interval of n=100 and one seed: it is a pilot, not a measured improvement.
+- Result 6 uses the validation seeds 600000 to 600099, the original failure rules (no wrong-drop or empty-grasp failure) and the tanh(mean) actor. With the expanded rules: 0.85 vs 0.81. A re-render of the same seeds gave 5 mm 0.41 vs 0.35 (the 0.47 in the published residual model card is not confirmed). The gain over the base is far inside the interval of n=100 and one seed: it is a pilot, not a measured improvement.
 - Result 7: numbers are from the last of six chained old runs. The old chain used stage ramps that the current `train_rl.yaml` does not have.
 - The published checkpoints were trained by the old repo. Re-evaluating them here uses the current code and success rules, so the numbers can differ a little from the table. This was not compared run for run.
 
@@ -203,4 +203,4 @@ The residual clip is seed 600040 of the residual validation seeds (base: fail, 1
 
 ## Collect new data
 
-To record your own demos, corrections and RL runs, follow the main workflow in the README. Counts and seeds of the original data are in `source_episodes.json` and `selection.csv` of the dataset repo.
+To record your own demos, corrections and RL runs, follow the main workflow in [workflows.md](workflows.md). Counts and seeds of the original data are in `source_episodes.json` and `selection.csv` of the dataset repo.
