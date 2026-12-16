@@ -1,0 +1,63 @@
+# Hand-driven demo collection in a pygame window (mouse, keyboard or gamepad).
+#   python3 runners/manual_collection.py out_root=experiments/data/manual/batch_1 n_episodes=50
+# Output: <out_root>/shard_*.npz. Convert with tools/build_libero_dataset.py.
+defaults:
+  - paths: default
+  - randomization@rand: toppled_no_edge   # nut flat (half upside-down); action noise is forced to 0
+  - _self_
+
+out_root: ${paths.data}/manual/batch_1    # one folder per batch; do not mix tasks in one folder
+n_episodes: 50                 # stop after this many stored episodes
+seed_start: 7_000_000          # scene seeds seed_start, +1, ...; disjoint from eval seeds (100_000...)
+seeds: null                    # explicit seed list instead of seed_start
+ask_save: true                 # at each episode end: Enter = save, Backspace = drop, R = redo
+save_failures: false           # ask_save=false only: also save failed episodes
+window: true
+realtime: true                 # one env step per 1 / ctrl_hz seconds
+pause_s: 1.0                   # pause after an episode
+policy_checkpoint: null        # optional GRU-PPO .ckpt that P hands control to; null = P does nothing
+
+task:                          # adamu_pnp.sim.task.TaskConfig fields; the rest keep their defaults
+  max_steps: 1000              # 50 s at 20 Hz; E ends an episode earlier
+  success_xy_tol: 0.015        # success radius [m]
+  success_z_tol: 0.002
+  target_radius: 0.015         # marker disc [m]
+  target_rgba: [1.0, 0.0, 0.0, 1.0]
+  table_rgba: [0.16, 0.36, 0.24, 1.0]
+  place_reward_requires_flat: true
+  reward: dense                # reward fields are stored with the demos and used by RLPD
+  action_penalty: 0.2
+  action_rate_penalty: 0.1
+  free_nut_speed_penalty: 5.0
+  edge_tilt_shaping: 10.0
+  topple_min_push: 0.03
+  edge_push_shaping: 10.0
+
+input: mouse                   # mouse (drag the goal circle, C = gripper) | keyboard | gamepad | auto
+joystick: auto                 # auto | none | /dev/input/jsN
+speeds: [0.25, 0.5, 1.0]       # '=' / '-' step through these; fraction of the max hand speed (30 cm/s)
+speed_index: 1
+fine_scale: 0.3                # speed factor while Shift is held
+accel_s: 0.15                  # keyboard command ramps 0 -> full in this time
+decel_s: 0.1
+servo_gain: 0.8                # hold-target servo; 0 = raw command
+servo_damping: 0.6             # mouse mode: share of the hand's last motion taken off the command
+max_lag: 0.04                  # hold target may lead the hand by at most this [m]
+camera:                        # third-person view
+  azimuth: 0.0
+  elevation: -45.0
+  distance: 1.3
+  lookat: [0.45, -0.2, 0.95]
+pad:                           # gamepad mapping (xpad); signs flip an axis
+  x_axis: 1
+  x_sign: -1.0
+  y_axis: 0
+  y_sign: -1.0
+  z_axis: 4
+  z_sign: -1.0
+  deadzone: 0.12
+  buttons: {gripper: 0, next: 1, restart: 2, discard: 3, policy: 4, save: 5, end: 7}
+
+hydra:
+  run:
+    dir: ${paths.outputs}/manual/${now:%Y-%m-%d_%H-%M-%S}

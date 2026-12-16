@@ -1,0 +1,10 @@
+# No randomization: nominal physics, exact observations, noiseless actions.
+# Every field maps 1:1 onto adamu_pnp.sim.randomization.Randomization.
+nut_mass_scale: [1.0, 1.0]
+nut_friction_scale: [1.0, 1.0]
+pad_friction_scale: [1.0, 1.0]
+arm_kp_scale: [1.0, 1.0]
+spawn_margin: 0.0
+nut_pos_bias_std: 0.0
+action_noise_std: 0.0
+p_nut_on_side: 0.0               # nut always starts lying flat

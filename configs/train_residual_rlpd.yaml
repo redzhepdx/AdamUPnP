@@ -1,0 +1,111 @@
+# Residual RLPD on a frozen Diffusion Policy. Phases run in order; each resumes from out_dir:
+#   phase=seed_buffer  base-only rollouts fill the online buffer       -> out_dir/online_seed.pt
+#   phase=warmup       critic-only updates, actor frozen               -> out_dir/checkpoints/warmup.pt
+#   phase=online       residual RLPD; resumes from checkpoints/last.pt -> best.pt / last.pt
+#   phase=all          the three in order;  phase=bench  env steps/s of base-only and base+residual
+# Build the offline image buffer first (tools/build_residual_buffer.py), then:
+#   python3 runners/train_residual_rlpd.py phase=all base.checkpoint=<...>/pretrained_model \
+#       base.dataset=experiments/data/imitation_datasets/corrected offline.path=experiments/data/rlpd/residual.npz
+# Success = the env's own success (any resting pose within 10 mm, after the scripted retreat).
+defaults:
+  - paths: default
+  - _self_
+
+run_name: residual_rlpd
+out_dir: ${paths.models}/rl/${run_name}
+phase: all
+seed: 0
+n_envs: 4                     # worker processes; ~2.2 GB RSS each, never more than 4
+torch_threads: 4
+device: auto                  # auto | cuda | cpu
+resume: true                  # online phase continues from checkpoints/last.pt when it exists
+bench_steps: 500              # env steps per measurement of phase=bench
+
+base:                         # the frozen Diffusion Policy and the eval env it runs in
+  checkpoint: ???             # <diffusion run>/checkpoints/<step>/pretrained_model
+  dataset: ???                # its IL dataset: task.json + scene.json give the eval env and cameras
+  image_size: 256
+  task_overrides: {}          # top-level task fields replaced for every env, e.g. max_steps (smokes only)
+
+residual:
+  scale: [0.01, 0.01, 0.01, 0.0]   # a_final = a_base + scale * tanh-sample: xyz [m], jaw command (0 = base only)
+  log_std_init: -3.0               # initial pre-tanh std 0.05 -> 0.5 mm of exploration at 1 cm reach
+  log_std_max: -2.0                # cap of the residual actor's pre-tanh log-std: std <= 0.135 -> ~1.35 mm at 1 cm reach
+  # Entropy target = per_dim * number of active dims (3). Each dim's entropy cannot fall below
+  # about -3.6 at the actor's log-std floor of -5, so -4 per dim is out of reach on purpose: alpha
+  # decays and the policy is pushed by Q, with the noise left by the learned std.
+  target_entropy_per_dim: -4.0
+  critic_action_clip: 2.0          # critics read the goal as (goal - hand) / max_delta, clipped to +-this
+  # Actor loss + penalty_weight * mean(||delta / scale||^2) over the active dims; delta / scale is the
+  # actor's tanh output in [-1, 1], so the term is at most 3 (xyz) whatever the scale. 0 = off.
+  penalty_weight: 0.1
+
+# Failure rules (TaskConfig fields, see FAILURE_RULE_OVERRIDES). `train` is the rule set of the
+# workers: seed phase, online phase and the offline relabel. Eval runs each arm under both
+# eval sets on the same seeds; eval_original (rules off) is the headline and picks best.pt.
+rules:
+  deterministic_render: true      # MSAA off in every worker, so frames are bit-reproducible
+  train:
+    fail_on_wrong_drop: true
+    fail_on_empty_grasp: true
+    empty_grasp_grace_steps: 10
+  eval_original:
+    fail_on_wrong_drop: false
+    fail_on_empty_grasp: false
+  eval_expanded: ${rules.train}
+
+rlpd:                         # adamu_pnp.rlpd.agent.RlpdConfig
+  hidden_sizes: [256, 256]
+  n_critics: 10
+  n_target_subset: 2
+  utd: 20                     # critic updates per collected transition
+  actor_updates: 1
+  gamma: 0.99
+  tau: 0.005
+  learning_rate: 3.0e-4
+  batch_size: 256
+  offline_ratio: 0.25         # share of every batch from the offline buffer (RLPD default 0.5)
+  init_temperature: 0.01      # low start: the zero-init actor must not be pushed away from the base
+  target_entropy: null        # null = residual.target_entropy_per_dim * active dims
+  backup_entropy: false
+  reward_scale: 1.0           # sparse 0/1 reward
+  normalize_obs: true
+  cuda_graph: true
+
+offline:
+  path: ???                   # tools/build_residual_buffer.py output
+
+online:
+  capacity: 300_000
+  seed_transitions: null      # base-only transitions of phase a; null = size of the offline buffer
+  train_seed_start: 3_000_000 # training episode seeds; disjoint from the demos and from eval
+  learning_starts: 1_000
+
+warmup:
+  steps: 4000                 # critic gradient steps with the actor frozen
+
+total_steps: 200_000          # env steps of the online phase
+eval:                         # tanh(mean) residual vs base-only control, same held-out seeds
+  every_steps: 10_000
+  episodes: 100
+  seed_start: 600_000         # validation seeds: periodic eval and best.pt selection
+  metric: success_10mm
+  progress_every: 10          # episodes between eval progress logs (eval/episodes_done)
+final_eval_seed_start: 100_000  # reserved for the final held-out numbers; never used for selection
+
+log_every_steps: 500
+train_window: 50              # finished episodes behind the train/* and seed/* task metrics
+seed_log_every: 2000          # transitions between seed-phase logs
+warmup_log_every: 100         # critic steps between warm-up logs
+checkpoint_every_steps: 5_000
+
+wandb:
+  project: adamu-pnp
+  entity: null
+  group: residual_rlpd
+  mode: online                # online | offline | disabled
+  tags: [rlpd, residual, diffusion]
+
+hydra:
+  run:
+    dir: ${out_dir}/hydra

@@ -1,0 +1,87 @@
+# RLPD (Ball et al. 2023): SAC + 10 LayerNorm critics + symmetric offline/online sampling.
+# Scene: manual areas, 50 % side-standing starts; success = any resting pose within 10 mm.
+# Build the offline buffer first (tools/build_rlpd_buffer.py), then:
+#   python3 runners/train_rlpd.py offline.path=experiments/data/rlpd/corrected.npz
+# Smoke: ... total_steps=3000 n_envs=2 eval.n_envs=2 eval.episodes=4 eval.every_steps=1500 wandb.mode=disabled run_name=rlpd_smoke
+defaults:
+  - paths: default
+  - _self_
+  - randomization: manual_side50
+
+run_name: rlpd
+out_dir: ${paths.models}/rl/${run_name}
+seed: 0
+total_steps: 1_000_000        # env steps over all envs
+n_envs: 4                     # subprocess envs; ~2.2 GB RSS each
+torch_threads: 4
+device: auto                  # auto | cuda | cpu
+
+# Task of the online envs, the eval envs and the offline relabelling (adamu_pnp.sim.task.TaskConfig).
+# The rate limiter is off: review episodes were recorded at limiter 0, and a limiter would clip them
+# on replay. The hand demos hold limited actions, which pass unchanged.
+task:
+  reward: dense
+  max_steps: 500
+  success_xy_tol: 0.010       # success_10mm is the gate
+  success_z_tol: 0.002
+  success_max_tilt_deg: 8.0
+  success_any_resting_pose: true
+  action_rate_limit: 0.0
+  autoretreat: true
+  place_reward_requires_lift: true
+  p_start_held: 0.0
+  action_penalty: 0.2
+  action_rate_penalty: 0.1
+  free_nut_speed_penalty: 5.0
+  target_radius: 0.015
+  target_rgba: [1.0, 0.0, 0.0, 1.0]
+  table_rgba: [0.16, 0.36, 0.24, 1.0]
+
+rlpd:                         # adamu_pnp.rlpd.agent.RlpdConfig
+  hidden_sizes: [256, 256]
+  n_critics: 10
+  n_target_subset: 2
+  utd: 20                     # critic updates per collected transition
+  actor_updates: 1            # actor + temperature updates per collected transition
+  gamma: 0.99
+  tau: 0.005
+  learning_rate: 3.0e-4
+  batch_size: 256
+  offline_ratio: 0.5          # symmetric sampling: half of every batch from the offline buffer
+  init_temperature: 1.0
+  target_entropy: null        # null = -act_dim / 2
+  backup_entropy: false
+  reward_scale: 0.01          # dense reward has a 2000 success bonus; scale keeps Q near O(10)
+  normalize_obs: true         # standardise with the offline buffer's mean and std
+
+online:
+  capacity: 1_000_000         # online replay size (transitions)
+  learning_starts: 1_000      # online transitions before updates begin (offline-only batches before)
+  random_steps: 0             # uniform random actions for the first N env steps
+
+offline:
+  path: ???                   # tools/build_rlpd_buffer.py output
+  # Source names to train on (see the buffer's `source_names`); null = all sources in the file.
+  sources: null
+
+eval:                         # deterministic actor, held-out seeds, same scene as training
+  every_steps: 25_000
+  episodes: 100
+  seed_start: 100_000         # training never uses seeds >= this
+  n_envs: 4
+  video: true
+  metric: success_10mm        # best checkpoint = highest value of this eval key
+
+log_every_steps: 1_000
+checkpoint_every_steps: 25_000  # last.pt cadence; best.pt is written whenever the eval metric improves
+
+wandb:
+  project: adamu-pnp
+  entity: null
+  group: rlpd
+  mode: online                # online | offline | disabled
+  tags: [rlpd, sac, "${hydra:runtime.choices.randomization}"]
+
+hydra:
+  run:
+    dir: ${out_dir}/hydra

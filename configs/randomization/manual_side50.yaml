@@ -1,0 +1,20 @@
+# The manual-collection scene (areas of toppled_no_edge) with half of the starts on a side face
+# (p_nut_on_side 0.5; of the flat starts, half lie upside-down, p_nut_flipped 0.5). Same numbers as
+# manual_side50; the name is the scene of the corrected-data runs (any resting pose, 10 mm gate).
+# Reach (IK error <= 1 mm at the hand floor): x 0.24-0.56 away from the y limits, x <= 0.54 at y = -0.40.
+nut_mass_scale: [0.8, 1.2]
+nut_friction_scale: [0.8, 1.2]
+pad_friction_scale: [0.8, 1.2]
+arm_kp_scale: [0.9, 1.1]
+spawn_margin: 0.0             # unused while the explicit ranges below are set
+target_margin: 0.0            # unused while the explicit ranges below are set
+nut_pos_bias_std: 0.0005
+nut_pos_bias_max: 0.001
+action_noise_std: 0.05
+p_nut_on_side: 0.5            # half of the starts: nut standing on a side face
+p_nut_flipped: 0.5            # of the flat starts, half lie upside-down
+nut_x_range: [0.27, 0.54]
+nut_y_range: [-0.40, -0.08]
+target_x_range: [0.27, 0.54]
+target_y_range: [-0.40, -0.08]
+min_nut_target_dist: 0.08

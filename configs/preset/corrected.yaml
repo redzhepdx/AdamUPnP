@@ -1,0 +1,20 @@
+# @package _global_
+# Round 2: hand demos + corrected policy episodes, two scenes (manual = toppled_no_edge,
+# side50 = manual_side50). Success = any resting pose within 10 mm.
+#   python3 runners/train_imitation.py imitation=diffusion preset=corrected dataset_root=experiments/data/imitation_datasets/corrected
+preset_name: corrected
+batch_size: 128
+num_workers: 3                 # more workers plus the eval envs ran a 62 GB host out of RAM
+n_val: 100                     # all held-out episodes of splits.json
+group: corrected_il
+run_suffix: _corrected
+eval:
+  every_frac: 0.1
+  n_episodes: 100
+  mix:                         # pooled; each part is also logged under sim/<name>/
+    - {name: manual, randomization: toppled_no_edge, scene: toppled_no_edge, n: 50, seed_first: 100000}
+    - {name: side50, randomization: manual_side50, scene: manual_side50, n: 50, seed_first: 100000}
+  select_by: [success_10mm, success_5mm, placed]
+  early_stop:
+    metrics: [grasped, placed, success_10mm, success_5mm]
+    patience: 3

@@ -1,0 +1,7 @@
+# @package _global_
+model: act
+rename_map: {}
+policy:                      # LeRobot ACTConfig fields (stock otherwise: resnet18, VAE on, lr 1e-5)
+  type: act
+  chunk_size: 50
+  n_action_steps: 25

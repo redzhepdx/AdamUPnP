@@ -1,0 +1,44 @@
+[project]
+name = "adamu-pnp"
+description = "ADAM-U nut pick-and-place in MuJoCo: imitation learning with human corrections, RLPD and GRU-PPO"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.8",
+    "torchvision",  # also a lerobot dependency; listed so [tool.uv.sources] pins the cu128 build
+    "gymnasium",
+    "mujoco",
+    "lerobot[training,smolvla,diffusion]==0.7.1",  # ACT, Diffusion Policy, SmolVLA, LeRobotDataset
+    "lightning>=2.6.6",
+    "numpy",
+    "scipy",
+    "trimesh",  # tools/make_nut_assets.py
+    "opencv-python-headless",  # cv2: text overlays on eval videos
+    "imageio[ffmpeg]",
+    "wandb",
+    "hydra-core>=1.3.8",
+    "pygame-ce>=2.5.8",  # manual collection and review windows
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/adamu_pnp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: end-to-end training smoke test"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]

@@ -1,0 +1,23 @@
+# Low physics randomization (`low` ranges, action noise 0.05) with the widest nut and target areas
+# the arm reaches. No start has the nut standing on a side face (p_nut_on_side 0); half of the starts lie
+# flat upside-down (p_nut_flipped 0.5).
+# Reach (IK error <= 1 mm at the hand floor, scan of x 0.22-0.58, y -0.46-0.02): x 0.24-0.56 away
+# from the y limits, x <= 0.54 at y = -0.40, so the boxes keep >= 2 cm to the hand clamp
+# (x 0.25-0.58, y -0.42-0.02) on the near and right sides. Nut and target use the same box; a nut
+# is redrawn when closer than 8 cm (xy) to the target centre.
+nut_mass_scale: [0.8, 1.2]
+nut_friction_scale: [0.8, 1.2]
+pad_friction_scale: [0.8, 1.2]
+arm_kp_scale: [0.9, 1.1]
+spawn_margin: 0.0             # unused while the explicit ranges below are set
+target_margin: 0.0            # unused while the explicit ranges below are set
+nut_pos_bias_std: 0.0005
+nut_pos_bias_max: 0.001
+action_noise_std: 0.05
+p_nut_on_side: 0.0
+p_nut_flipped: 0.5            # of the flat starts, half lie upside-down
+nut_x_range: [0.27, 0.54]
+nut_y_range: [-0.40, -0.08]
+target_x_range: [0.27, 0.54]
+target_y_range: [-0.40, -0.08]
+min_nut_target_dist: 0.08

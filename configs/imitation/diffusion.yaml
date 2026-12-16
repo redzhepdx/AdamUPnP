@@ -1,0 +1,8 @@
+# @package _global_
+model: diffusion
+rename_map: {}
+policy:                      # LeRobot DiffusionConfig fields; stock UNet, DDPM, full-size image (no crop)
+  type: diffusion
+  horizon: 32
+  n_action_steps: 16
+  drop_n_last_frames: 15     # horizon - n_action_steps - n_obs_steps + 1

@@ -1,0 +1,23 @@
+# Repo-wide formatter settings, so Cmd+S agrees with how the packages are written.
+#
+# Ruff's own default is 88 columns, and with `editor.formatOnSave` on it will happily rewrite
+# every file to it. Both existing packages sit at ~100 (95th percentile 96-99), which is the
+# width the line breaks and hanging indents were chosen for -- so pin it here rather than let
+# each machine's ruff decide.
+#
+# This file applies to all three packages: ruff only prefers a package's own pyproject.toml when
+# that file carries a [tool.ruff] section, and none of them do.
+
+line-length = 101
+
+exclude = ["legacy", "pnd_mujoco"]
+
+[lint]
+# Pin the rule set. Left unset, it is whatever the installed ruff decides -- which on this machine
+# turned out to include the whole catalogue, so the pre-commit hook rejected an intentional
+# `except Exception` guard and a `date.today()` in a report header. A lint that argues with
+# deliberate code gets switched off entirely, so keep it to the errors that are always errors,
+# plus import order, which format-on-save already depends on.
+select = ["E4", "E7", "E9", "F", "I"]
+
+[lint.isort]

@@ -1,0 +1,9 @@
+# Locations. Mirrors src/adamu_pnp/paths.py; the root is overridable with the env var EXPERIMENTS_ROOT.
+# Use `${paths.data}`, `${paths.outputs}` ... in every runner and tool config.
+root: ${oc.env:EXPERIMENTS_ROOT,experiments}
+data: ${.root}/data
+outputs: ${.root}/outputs
+models: ${.root}/models
+wandb: ${.root}/wandb
+reports: ${.root}/reports
+backup: ${.root}/backup

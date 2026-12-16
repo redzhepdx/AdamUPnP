@@ -1,0 +1,45 @@
+# Watch a trained policy and correct it by hand (HG-DAgger style). C takes over / hands back.
+#   python3 runners/review_policy.py checkpoint=<run>/checkpoints/<step>/pretrained_model dataset_root=experiments/data/imitation_datasets/corrected
+#   python3 runners/review_policy.py ... scene=side50 seed=8000123
+# Saved episodes (successes and failures): <out_root>/<run_name>/<scene>/shard_*.npz with per-step
+# `actor` / `intervention`. Convert them with tools/merge_review_batches.py and tools/build_libero_dataset.py.
+defaults:
+  - paths: default
+  - _self_
+
+checkpoint: ???                # <run>/checkpoints/<step>/pretrained_model
+dataset_root: ???              # the training dataset: cameras, image size, scenes/
+policy: diffusion              # name used in the default run name
+scene: manual                  # first scene; S switches between the entries of `scenes`
+scenes:
+  manual: ${dataset_root}/scenes/toppled_no_edge
+  side50: ${dataset_root}/scenes/manual_side50   # a round-1 dataset has only scenes/toppled_no_edge
+p_nut_on_side: 0.5             # share of starts with the nut on a side face; null = the scene's value
+success_any_resting_pose: true # a nut placed on a side face counts as success; null = the scene's value
+seed: null                     # null = random start; N = the first episode uses seed N
+n_action_steps: null           # null = the trained chunk length
+fast_sampler: null             # diffusion only: ddim10 = DDIM, 10 steps (faster, not the evaluated policy)
+out_root: ${paths.data}/review
+run_name: null                 # null = <policy>_<YYYY-MM-DD>
+headless: false                # true: no window (EGL); needs `script`
+script: null                   # JSON file of injected keys (tests)
+playback:                      # the policy plays ahead in a thread; the window shows it at a steady rate
+  sync: false                  # true = policy and render in the window loop (stalls at each replan)
+  buffer_s: 3.0                # seconds of play the producer may run ahead
+  prebuffer_s: 1.0             # lead needed before playback starts or resumes
+  adaptive_fps: true           # show at 0.97 x the producer rate when it is below 20 steps/s
+  window_scale: 2.0
+  free_camera: true            # big pane = movable viewer camera + target circles
+keyboard:                      # same values as configs/manual_collection.yaml
+  speeds: [0.25, 0.5, 1.0]
+  speed_index: 1
+  fine_scale: 0.3
+  accel_s: 0.15
+  decel_s: 0.1
+  servo_gain: 0.8
+  max_lag: 0.04
+  servo_damping: 0.6
+
+hydra:
+  run:
+    dir: ${paths.outputs}/review_policy/hydra/${now:%Y-%m-%d_%H-%M-%S}

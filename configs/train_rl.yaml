@@ -1,0 +1,151 @@
+# Recurrent (GRU) PPO on the big-target pick-and-place scene, from scratch.
+# Run: python3 runners/train_rl.py        Continue: +resume_from=<out_dir>/checkpoints/last.ckpt
+# Override anything from the CLI, e.g.  total_steps=2e6 n_envs=8 ppo.learning_rate=1e-4
+#
+# Eval scene: green table, red target disc of radius 15 mm, nut and target areas of the manual preset
+# (randomization manual_side50: half of the starts stand on a side face, the rest lie flat, half of
+# those upside-down). success_any_resting_pose accepts the nut resting on the table in any pose within
+# 5 mm of the target centre, picked >= 3 cm, released, at rest, after the scripted retreat.
+# The dense reward's lift, lowering and transport terms measure height above the nut's own resting
+# height (AdamUPickPlaceEnv.nut_lift), so an edge-standing nut earns the same as a flat one.
+# Training differs from the eval scene in two ways, both training-only:
+# - scene_curriculum: the training envs start on flat nuts in narrow nut and target areas, then widen
+#   the areas and add edge-standing nuts as the training placed rate rises.
+# - action_rate_limit_schedule: the limiter is off (2.0 never clips an action in [-1, 1]) while the
+#   grasp and lift are learned, then tightens to the eval value 0.25 once the eval scene is reached.
+#   Under the limiter almost every step is clipped, so commands of different size execute the same
+#   and the policy gradient on xyz is weak; bound_coef keeps the xyz means inside [-1, 1] so the
+#   limiter acts on them later.
+defaults:
+  - paths: default
+  - _self_
+  - randomization: manual_side50  # configs/randomization/*.yaml
+
+run_name: gru_ppo
+out_dir: ${paths.models}/rl/${run_name}
+seed: 0
+total_steps: 6_000_000       # env steps over all envs
+n_envs: 5                    # subprocess envs, one CPU core and ~2 GB RSS each
+torch_threads: 4
+
+task:                        # overrides of adamu_pnp.sim.task.TaskConfig
+  reward: dense
+  max_steps: 500
+  success_xy_tol: 0.005      # true pose; eval and training; the episode ends on success
+  success_max_tilt_deg: 8.0
+  success_z_tol: 0.002
+  success_hold_steps: 10     # success v2 (only when autoretreat is false): placed 10 steps, then hand >= 3 cm above; 0 = v1
+  success_retreat_height: 0.03  # autoretreat and v2: pinch point this far above the nut at the end
+  success_any_resting_pose: true
+  action_rate_limit: 0.25    # eval value: executed xyz action moves <= this per dim and step; 0 = off
+  autoretreat: true          # first placed step -> scripted retreat; success = still placed after it
+  # The placed block pays only after a >= 3 cm pick (success needs it), so carrying the nut a few
+  # mm up and holding it closed on the target does not earn the placed block.
+  place_reward_requires_lift: true
+  p_start_held: 0.6          # share of episodes that start with the nut gripped (flat upright nuts only)
+  action_penalty: 0.2
+  action_rate_penalty: 0.1   # x |a_t - a_{t-1}|^2
+  free_nut_speed_penalty: 5.0
+  target_radius: 0.015
+  target_rgba: [1.0, 0.0, 0.0, 1.0]
+  table_rgba: [0.16, 0.36, 0.24, 1.0]
+
+# Linear ramp of task.action_rate_limit in the training envs only (eval keeps task.action_rate_limit):
+# start before begin_step, end from end_step on; steps count from the start of scene stage
+# `after_scene_stage` (the limit stays `start` before that stage).
+action_rate_limit_schedule:
+  start: 2.0
+  end: 0.25
+  after_scene_stage: 2
+  begin_step: 0
+  end_step: 500_000
+
+# Success-gated scene stages for the training envs only: stage i's overrides replace fields of the
+# randomization and task; the next stage starts once the last `window` finished training episodes have
+# a placed rate >= advance_success. The last stage is the eval scene.
+scene_curriculum:
+  advance_success: 0.5
+  window: 200
+  stages:
+    # flat nuts only, nut box x 0.30-0.54 y -0.40..-0.20, target near (0.42, -0.10)
+    - randomization:
+        p_nut_on_side: 0.0
+        nut_x_range: [0.30, 0.54]
+        nut_y_range: [-0.40, -0.20]
+        target_x_range: [0.38, 0.46]
+        target_y_range: [-0.14, -0.08]
+      task:
+        p_start_held: 0.3
+    # full areas, a quarter of the nuts on a side face
+    - randomization:
+        p_nut_on_side: 0.25
+        nut_x_range: [0.27, 0.54]
+        nut_y_range: [-0.40, -0.08]
+        target_x_range: [0.27, 0.54]
+        target_y_range: [-0.40, -0.08]
+      task:
+        p_start_held: 0.4
+    # the eval scene
+    - randomization:
+        p_nut_on_side: 0.5
+        nut_x_range: [0.27, 0.54]
+        nut_y_range: [-0.40, -0.08]
+        target_x_range: [0.27, 0.54]
+        target_y_range: [-0.40, -0.08]
+      task:
+        p_start_held: 0.6
+
+model:                       # adamu_pnp.rl.policy.GruActorCritic
+  hidden_size: 256
+  encoder_sizes: [256]
+  head_size: 128
+  log_std_init: -0.5
+  state_dependent_log_std: false
+  obs_features: engineered   # raw | engineered (relative privileged features, see policy.py)
+
+ppo:                         # adamu_pnp.rl.ppo.GruPPOConfig
+  rollout_len: 1024          # steps per env per update (5120 samples with 5 envs)
+  chunk_len: 32              # BPTT length; must divide rollout_len
+  n_epochs: 4
+  n_minibatches: 4           # of whole 32-step sequences
+  gamma: 0.99
+  gae_lambda: 0.95
+  learning_rate: 3.0e-4
+  anneal_lr: true
+  final_lr_fraction: 0.1
+  clip_range: 0.2
+  clip_value: false
+  vf_coef: 0.5
+  ent_coef: 0.003
+  max_grad_norm: 0.5
+  bound_coef: 1.0            # relu(|action mean| - 1)^2 weight; 0 = off
+  bound_dims: 3              # bound only the first N action dims (3 = xyz, leaves the jaw free); null = all
+  target_kl: null
+  normalize_advantages: true
+  normalize_reward: true     # divide by running discounted-return std (VecNormalize-style)
+  clip_reward: 100.0
+  checkpoint_every_updates: 10   # last.ckpt cadence; best.ckpt is written whenever eval success improves
+
+eval:                        # deterministic, held-out seeds
+  every_steps: 1_000_000
+  episodes: 200
+  seed_start: 100_000        # training never uses seeds >= this
+  n_envs: 4                  # eval workers add to the training workers' RAM while an eval runs
+  video: true                # one short low-res video per eval
+  metric: success_5mm        # best.ckpt = highest value of this eval key
+
+trainer:
+  accelerator: auto
+  devices: 1
+  precision: 32-true
+
+wandb:
+  project: adamu-pnp
+  entity: null
+  group: gru_ppo
+  mode: online               # online | offline | disabled
+  tags: [gru_ppo, "${hydra:runtime.choices.randomization}"]
+
+hydra:
+  run:
+    dir: ${out_dir}/hydra

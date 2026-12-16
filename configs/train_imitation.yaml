@@ -1,0 +1,55 @@
+# Train one imitation policy (ACT, Diffusion Policy or SmolVLA) with LeRobot 0.7.1 on one dataset.
+#   python3 runners/train_imitation.py imitation=diffusion dataset_root=experiments/data/imitation_datasets/manual
+#   python3 runners/train_imitation.py imitation=diffusion preset=corrected dataset_root=experiments/data/imitation_datasets/corrected
+# The defaults are round 1: hand demos of one scene. preset=corrected is round 2 (two scenes).
+# The eval scene, cameras and action space come from the dataset's scene.json and task.json.
+defaults:
+  - paths: default
+  - imitation: diffusion              # configs/imitation/{act,diffusion,smolvla}.yaml: policy, steps, batch size
+  - _self_
+  - preset: default            # configs/preset/{default,corrected}.yaml; applied after this file, CLI wins
+
+dataset_root: ???              # output of tools/build_libero_dataset.py
+repo_id: local/adamu_pnp
+n_demos: null                  # first n episodes of splits.json["train"]; null = all
+n_val: 14                      # episodes of splits.json["val"] for the val loss
+group: manual_il               # W&B group
+run_suffix: _manual            # run dir = <out_dir>/<model>_n<demos><run_suffix>
+out_dir: ${paths.outputs}/imitation
+run_dir: null                  # set to an existing run dir to resume from its newest checkpoint
+wandb_run_id: null             # W&B run id to resume
+resume_every: 1000             # steps between resume checkpoints (newest 5 are kept)
+prefetch_factor: 2
+seed: 1000
+device: cuda
+log_freq: 200
+eval_every: 10000              # checkpoint cadence when eval.enabled=false
+
+steps: 100000
+batch_size: 32
+num_workers: 6
+
+eval:                          # closed-loop sim eval during training, logged under sim/
+  enabled: true
+  every_frac: 0.2              # one eval per 20 % of the steps (5 evals)
+  n_episodes: 50
+  randomization: toppled_no_edge   # replaced by the dataset's scene.json
+  first_seed: 100000           # held-out scenes; demos use seeds >= 7_000_000
+  n_workers: 2                 # env processes (about 2.2 GB RAM each)
+  n_videos: 3
+  mix: null                    # list of scenes to pool, see preset/corrected.yaml
+  select_by: [success_15mm, success_5mm, placed]   # best checkpoint: ranked in this order, then val loss
+  early_stop:                  # stop when none of these improve for `patience` evals in a row
+    metrics: [grasped, placed, success_15mm, success_5mm]
+    patience: 3
+final:
+  enabled: false
+
+wandb:
+  project: adamu-pnp
+  entity: null                 # null = your default W&B entity
+  mode: online                 # online | offline | disabled
+
+hydra:
+  run:
+    dir: ${paths.outputs}/imitation/hydra/${now:%Y-%m-%d_%H-%M-%S}

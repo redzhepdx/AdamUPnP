@@ -1,0 +1,27 @@
+# Sim eval of one IL checkpoint on held-out scenes of a dataset; one W&B run.
+#   python3 runners/eval_imitation.py checkpoint=<run>/checkpoints/<step>/pretrained_model dataset_root=experiments/data/imitation_datasets/corrected
+# Each `mix` entry needs scenes/<scene>/ in the dataset. A round-1 dataset has only toppled_no_edge:
+#   python3 runners/eval_imitation.py ... 'mix=[{name: manual, randomization: toppled_no_edge, scene: toppled_no_edge, n: 100, seed_first: 100000}]'
+defaults:
+  - paths: default
+  - _self_
+
+checkpoint: ???                # <run>/checkpoints/<step>/pretrained_model
+dataset_root: ???              # the training dataset: scenes/, cameras, image size
+name: null                     # W&B run name; null = <run dir name>_<step>
+group: il_eval
+n_workers: 2                   # env processes per scene; lowered automatically if RAM is short
+n_videos: 1
+out_dir: ${paths.outputs}/imitation_eval
+mix:
+  - {name: manual, randomization: toppled_no_edge, scene: toppled_no_edge, n: 50, seed_first: 100000}
+  - {name: side50, randomization: manual_side50, scene: manual_side50, n: 50, seed_first: 100000}
+
+wandb:
+  project: adamu-pnp
+  entity: null
+  mode: online
+
+hydra:
+  run:
+    dir: ${out_dir}/hydra/${now:%Y-%m-%d_%H-%M-%S}
