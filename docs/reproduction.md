@@ -21,7 +21,7 @@ Notes on the table:
 
 ## Download
 
-Two repos hold everything. Put your Hugging Face token in `.env` (`HF_TOKEN`) and export it (`set -a && source .env && set +a`). The token is needed only while the repos are private.
+Two public repos hold everything. No token is needed to download them.
 
 ```bash
 hf download redzhepdx/adamu-pnp-dataset --repo-type dataset \
