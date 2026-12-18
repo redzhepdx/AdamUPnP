@@ -1,0 +1,15 @@
+# Dataset reviewer window (see runners/review_dataset.py for the keys).
+#   python3 runners/review_dataset.py
+#   python3 runners/review_dataset.py remove_flagged=true
+defaults:
+  - paths: default
+  - _self_
+
+dataset_root: ${paths.data}/il_datasets/manual_plus_corrected
+review_dir: ${paths.data}/dataset_review   # flags_<dataset>.json
+remove_flagged: false        # true: take the flagged episodes out of splits.json, no window
+fps_cap: 60                  # window redraw rate [Hz]
+
+hydra:
+  run:
+    dir: ${paths.outputs}/review_dataset/${now:%Y-%m-%d_%H-%M-%S}

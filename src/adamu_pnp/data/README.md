@@ -23,6 +23,9 @@ Config: `configs/manual_collection.yaml`.
 
 ## What is it
 
+`dataset_review.py` and `dataset_review_view.py` back `runners/review_dataset.py`: they play a built dataset's episodes, record flags and remove flagged episodes from `splits.json`.
+
+
 ```mermaid
 flowchart LR
   hand[mouse / keyboard / gamepad] --> manual[manual.py + manual_view.py] --> shards[(raw shards)]

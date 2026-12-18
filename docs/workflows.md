@@ -34,6 +34,8 @@ python3 tools/build_libero_dataset.py --name manual \
 # -> experiments/data/imitation_datasets/manual
 ```
 
+**Optional: clean the dataset.** `python3 runners/review_dataset.py dataset_root=<dataset>` shows every episode; `F` flags a bad one. Then add `remove_flagged=true` to take the flagged episodes out of `splits.json`. Rebuilding the dataset writes a new `splits.json`, so run the removal again.
+
 **3. Diffusion Policy training.** The policy is graded in the simulator during training, and the best checkpoint is kept. Use `imitation=act` or `imitation=smolvla` to compare methods on the same data.
 
 ```bash

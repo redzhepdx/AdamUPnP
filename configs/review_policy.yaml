@@ -7,13 +7,13 @@ defaults:
   - paths: default
   - _self_
 
-checkpoint: ???                # <run>/checkpoints/<step>/pretrained_model
-dataset_root: ???              # the training dataset: cameras, image size, scenes/
+checkpoint: /home/red/workspace-redzhep/Personal/interviews_and_challenges/RAI Robot Learning/experiments/outputs/manual_big_target_il/diffusion_n124_big_target/checkpoints/100000/pretrained_model                # <run>/checkpoints/<step>/pretrained_model
+dataset_root: /home/red/workspace-redzhep/Personal/interviews_and_challenges/RAI Robot Learning/experiments/data/il_datasets/manual_plus_corrected          # the training dataset: cameras, image size, scenes/
 policy: diffusion              # name used in the default run name
 scene: manual                  # first scene; S switches between the entries of `scenes`
 scenes:
-  manual: ${dataset_root}/scenes/toppled_no_edge
-  side50: ${dataset_root}/scenes/manual_side50   # a round-1 dataset has only scenes/toppled_no_edge
+  manual: /home/red/workspace-redzhep/Personal/interviews_and_challenges/RAI Robot Learning/experiments/data/il_datasets/manual_plus_corrected/scenes/toppled_no_edge
+  side50: /home/red/workspace-redzhep/Personal/interviews_and_challenges/RAI Robot Learning/experiments/data/il_datasets/manual_plus_corrected/scenes/manual_side50   # a round-1 dataset has only scenes/toppled_no_edge
 p_nut_on_side: 0.5             # share of starts with the nut on a side face; null = the scene's value
 success_any_resting_pose: true # a nut placed on a side face counts as success; null = the scene's value
 seed: null                     # null = random start; N = the first episode uses seed N

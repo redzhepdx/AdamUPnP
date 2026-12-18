@@ -94,6 +94,7 @@ One config per runner in `configs/`, plus shared groups. Any key can be changed 
 | Runner | Config | Groups it uses |
 |---|---|---|
 | `runners/manual_collection.py` | `manual_collection.yaml` | `randomization` |
+| `runners/review_dataset.py` | `review_dataset.yaml` | |
 | `runners/train_imitation.py` | `train_imitation.yaml` | `imitation`, `preset` |
 | `runners/eval_imitation.py` | `eval_imitation.yaml` | |
 | `runners/review_policy.py` | `review_policy.yaml` | |
